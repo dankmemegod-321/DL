@@ -1,0 +1,64 @@
+# IMDB Movie Review - Binary Classification using DNN
+import numpy as np
+from tensorflow.keras.datasets import imdb
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Embedding, GlobalAveragePooling1D, Dense
+import matplotlib.pyplot as plt
+
+# 1. Load dataset (top 10,000 most frequent words)
+vocab_size = 10000
+max_len = 250
+(X_train, y_train), (X_test, y_test) = imdb.load_data(num_words=vocab_size)
+
+# 2. Pad sequences (uniform length)
+X_train = pad_sequences(X_train, maxlen=max_len)
+X_test = pad_sequences(X_test, maxlen=max_len)
+
+# 3. Build DNN Model
+model = Sequential([
+    Embedding(vocab_size, 16, input_length=max_len),
+    GlobalAveragePooling1D(),
+    Dense(16, activation='relu'),
+    Dense(1, activation='sigmoid')      # binary output
+])
+model.compile(optimizer='adam',
+              loss='binary_crossentropy',
+              metrics=['accuracy'])
+model.summary()
+
+# 4. Train
+history = model.fit(X_train, y_train, epochs=10, batch_size=512,
+                    validation_split=0.2, verbose=1)
+
+# 5. Evaluate
+loss, acc = model.evaluate(X_test, y_test)
+print(f"\nTest Loss     : {loss:.4f}")
+print(f"Test Accuracy : {acc:.4f}")
+
+# 6. Predict on a custom review
+word_index = imdb.get_word_index()
+def predict_sentiment(text):
+    seq = [word_index.get(w, 0) + 3 for w in text.lower().split()]
+    seq = [i if i < vocab_size else 0 for i in seq]
+    padded = pad_sequences([seq], maxlen=max_len)
+    score = model.predict(padded)[0][0]
+    return ("POSITIVE" if score > 0.5 else "NEGATIVE"), score
+
+review = "This movie was absolutely wonderful with great acting and gripping plot."
+sentiment, score = predict_sentiment(review)
+print(f"\nReview: {review}")
+print(f"Sentiment: {sentiment} (Score: {score:.4f})")
+
+# 7. Plot Accuracy & Loss
+plt.figure(figsize=(12, 4))
+plt.subplot(1, 2, 1)
+plt.plot(history.history['accuracy'], label='Train Acc')
+plt.plot(history.history['val_accuracy'], label='Val Acc')
+plt.title('Accuracy'); plt.legend()
+
+plt.subplot(1, 2, 2)
+plt.plot(history.history['loss'], label='Train Loss')
+plt.plot(history.history['val_loss'], label='Val Loss')
+plt.title('Loss'); plt.legend()
+plt.show()
